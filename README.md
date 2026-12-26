@@ -90,6 +90,8 @@ After the "MISSION 2 – SCENE 2 COMPLETE" banner choose **Continue to Mission 2
 7. **Goodbye and return**: luggage into the boot, hugs, the two scripted lines, the family waves, the car makes a U-turn along the green road; a short non-interactive highway montage, then home.
 8. **The email**: Bubu on the sofa with a laptop; the HUD shows a fictional in-game inbox and the "Selection Confirmation – Khalifa University" message, with a visible note that it is story content, not a real email or admission document. The scripted dialogue, a big hug with a soft kiss and hearts, evening sunlight at the window, a slow pull back, then "MISSION 2 – SCENE 3 COMPLETE" / "Some journeys take us home. Others take us closer to our dreams." / "OUR DREAMS ARE TAKING US TO UAE." and a fade out.
 
+**The 687 km / 40 km split.** The whole trip is 687 km. A short cinematic (`longJourney()` in `mission2c.ts`) shows the "HOMETOWN ▸ 687 km" board, then 412 km, 168 km and "40 km – your turn to drive"; the player then drives the last 40 km (boards: 40 km, 17 km, 5 km). Near the hometown the drive ends and the story cuts to a "Welcome home" shot of the village and the family house (`NEAR_HOME_X`). The toll plaza is open across the full carriageway (about 9 m) and the village road/arch are wider, so the 2.4 m car fits.
+
 **Honest notes.** The XUV 3XO is still the stylised interpretation from Scene 2 (no licensed model); the boot is a simplified cargo recess that is visible only while the tailgate is open. There is no sleepwear and no forehead-kiss pose (the kiss is the hug pose with a soft kiss sound and hearts). Engagement clothes are a simplified skirt/veshti and shawl on the existing rig. Audio is synthesised and has only been checked in code.
 
 - Rig additions: poses `holdWalk`, `shoot`, `selfie`, `posePic`, `point`, `type`, `sitPoint`, `sitCheer`; `setPhone`; the `festive` outfit.
@@ -140,4 +142,3 @@ The menu has one story button: **START OUR JOURNEY** (new player), **CONTINUE OU
 - Scene 4: job search from 8 Sep, Bubu's Khalifa University offer on 24 Sep, court marriage on 12 Oct.
 - Final chapter: visa 27 Nov, Bubu flies on 29 Nov, Dudu's ADCB selection on 2 Dec, then a month of video calls up to 31 Dec.
 `tests/story.test.ts` checks that these dates appear in this order during a full playthrough.
-# Dudu-Bubu-Life-Journey
