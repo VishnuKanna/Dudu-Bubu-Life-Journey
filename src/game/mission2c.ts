@@ -5,7 +5,7 @@ import { easeInOut } from './camera';
 import { CAR, DOOR_STAND, DoorId, SEATS, SeatId, createXuv3xo, Xuv3xo } from './car';
 import { BearRig, BearSpec } from './characters';
 import { City, createCity, Vehicle } from './city';
-import { COUNTRY_Z, Countryside, createCountryside, HIGHWAY_END, LANES_OUT, Stop, TOLL_X } from './countryside';
+import { COUNTRY_Z, Countryside, createCountryside, LANES_OUT, Stop, TOLL_X } from './countryside';
 import { Director } from './director';
 import { applyCar, CAM_LABEL, CarPhysics, DriveCamera } from './drive';
 import { makePlate, makeToast } from './food';
@@ -49,6 +49,8 @@ export const m2cprobe: {
   email: string[];
   dialogue: string[];
   calendar: string[];
+  /** The distance cards of the long-journey cinematic (km to the hometown). */
+  journey: string[];
 } = {
   seq: 0,
   log: [],
@@ -66,11 +68,14 @@ export const m2cprobe: {
   email: [],
   dialogue: [],
   calendar: [],
+  journey: [],
 };
 
 const SEAT_ROOT_Y = CAR.seatY - 0.12;
 const HOLD_S = 1.02;
 /** Calendar pages from the car (5 March) to the sister's wedding (29 August). */
+/** The playable drive ends here, a few kilometres from the village, and the story cuts to the hometown. */
+const NEAR_HOME_X = 1960;
 const CAL_PAGES: DateStamp[] = [TL.car, { month: 'APRIL', day: 5 }, { month: 'MAY', day: 5 }, { month: 'JUNE', day: 5 }, { month: 'JULY', day: 5 }, TL.wedding];
 /** The week at home: the day after the wedding (30 August) to 5 September. */
 const STAY_PAGES = daysBetween({ month: 'AUGUST', day: 30 }, { month: 'SEPTEMBER', day: 5 });
@@ -799,6 +804,8 @@ export async function runMission2c(ctx: Mission2cCtx): Promise<void> {
     });
     let resolved = false;
     m2cprobe.drive.active = true;
+    // the car may not run past the end of this leg (a missed viewpoint is reached by reversing)
+    country.setLimit(goal.kind === 'stop' ? goal.stop.x + 60 : goal.x + 60);
     const hook = d.onFrame((dt, t) => {
       if (!m2cprobe.drive.active) return;
       tAll += dt;
@@ -872,6 +879,10 @@ export async function runMission2c(ctx: Mission2cCtx): Promise<void> {
       if (goal.kind === 'stop') {
         const st = goal.stop;
         st.marker.update(t);
+        if (phys.x > st.zone.x1 + 6 && toastCool <= 0) {
+          d.toast('You passed the viewpoint – reverse back to the marked spot');
+          toastCool = 4;
+        }
         d.setGuide({ x: st.spot.x, z: st.spot.z + COUNTRY_Z, label: goal.label });
         const yawN = Math.atan2(Math.sin(phys.yaw), Math.cos(phys.yaw));
         const z = st.zone;
@@ -892,12 +903,67 @@ export async function runMission2c(ctx: Mission2cCtx): Promise<void> {
     });
     await done;
     hook();
+    country.setLimit(Infinity);
     m2cprobe.drive.active = false;
     d.setDriving(false);
     d.endControl();
     d.setGuide(null);
     d.hud.set({ driving: null, controls: false, hud: false, prompt: null, promptTouch: null, guide: null });
     if (goal.kind === 'stop') goal.stop.marker.group.visible = false;
+  };
+
+  /**
+   * The long road: the whole trip is 687 km, shown as a short cinematic (the sign, the km counting down, the sky moving on);
+   * the player then takes the wheel for the last 40 km.
+   */
+  const longJourney = async (): Promise<void> => {
+    const Lz = LANES_OUT[1] ?? -6.1;
+    d.hud.set({ letterbox: true, hud: false, controls: false, prompt: null, promptTouch: null, driving: null, guide: null, camera: null, title: null });
+    car.group.visible = true;
+    car.setHeadlights(false);
+    audio.startEngine();
+    const traffic = d.onFrame((dt, t) => country.update(dt, t, car.group.position.x));
+    type Cam = [number, number, number, number, number, number];
+    const beat = async (km: number, sub: string, sky: 'morning' | 'day', x0: number, x1: number, speed: number, c0: Cam, c1: Cam): Promise<void> => {
+      if (d.hud.get().fade < 0.99) await d.fade(1, 0.4);
+      setSky(sky);
+      park(x0, 0, Lz + COUNTRY_Z, 0);
+      cut(c0[0], c0[1], c0[2] + COUNTRY_Z, c0[3], c0[4], c0[5] + COUNTRY_Z);
+      m2cprobe.journey.push(`${km} km`);
+      d.hud.set({ title: { main: `${km} km`, sub } });
+      await d.fade(0, 0.6);
+      void shot(c1[0], c1[1], c1[2] + COUNTRY_Z, c1[3], c1[4], c1[5] + COUNTRY_Z, (x1 - x0) / speed);
+      await pathDrive(
+        [
+          [x0, Lz],
+          [x1, Lz],
+        ],
+        speed,
+        { zOff: COUNTRY_Z, startV: speed, endV: speed },
+      );
+    };
+    // 1. the board: 687 km, the car passes under it
+    await beat(687, 'to the hometown', 'morning', -105, 8, 22, [-123, 2.6, Lz + 4.2, -62, 4.6, Lz], [-92, 2.6, Lz + 6, -25, 4.2, Lz]);
+    // 2. hours later, a long straight stretch
+    await beat(412, 'hours on the road', 'day', 150, 290, 28, [205, 1.2, Lz + 14, 170, 1.7, Lz], [232, 1.5, Lz + 12, 300, 1.7, Lz]);
+    // 3. the road keeps going
+    await beat(168, 'almost there', 'day', 360, 500, 28, [330, 8.5, Lz + 10, 390, 1.3, Lz], [450, 11.5, Lz + 15, 520, 1.3, Lz]);
+    // 4. the last 40 km are the player's
+    if (d.hud.get().fade < 0.99) await d.fade(1, 0.4);
+    setSky('day');
+    park(4, 0, Lz + COUNTRY_Z, 0);
+    cut(-9, 2.3, Lz + COUNTRY_Z + 3.4, 24, 1.4, Lz + COUNTRY_Z);
+    m2cprobe.journey.push('40 km');
+    d.hud.set({ title: { main: '40 km', sub: 'your turn to drive' } });
+    audio.stopEngine();
+    await d.fade(0, 0.6);
+    await shot(-6, 2.0, Lz + COUNTRY_Z + 3.0, 26, 1.4, Lz + COUNTRY_Z, 2.8);
+    await d.fade(1, 0.5);
+    traffic();
+    d.hud.set({ title: null });
+    phys.place(4, Lz, 0);
+    phys.v = 0;
+    applyCar(car, phys);
   };
 
   // Bubu's remarks about the countryside, spoken while the player keeps driving
@@ -1177,6 +1243,8 @@ export async function runMission2c(ctx: Mission2cCtx): Promise<void> {
     audio.startEngine();
   };
 
+  await longJourney();
+  if (!alive()) return;
   await driveLeg({ kind: 'stop', stop: country.stops.a, label: 'Viewpoint' }, 1, 'Drive to the scenic viewpoint', 'Follow the highway · the parking spot is marked at the viewpoint');
   if (!alive()) return;
   await doStop(country.stops.a, 3, 'valley');
@@ -1186,7 +1254,7 @@ export async function runMission2c(ctx: Mission2cCtx): Promise<void> {
   if (!alive()) return;
   await doStop(country.stops.b, 1, 'hills');
   if (!alive()) return;
-  await driveLeg({ kind: 'end', x: HIGHWAY_END - 30, label: 'Hometown' }, 3, 'Drive on to the hometown', 'Almost there · follow the highway to the village road');
+  await driveLeg({ kind: 'end', x: NEAR_HOME_X, label: 'Hometown' }, 3, 'Drive on to the hometown', 'Almost there · the village is just ahead');
   if (!alive()) return;
   greeneryHook();
   country.vehicles.splice(country.vehicles.indexOf(proxy), 1);
@@ -1227,6 +1295,13 @@ export async function runMission2c(ctx: Mission2cCtx): Promise<void> {
   }
   park(2290, 0, -4.7 + Z, 0);
   car.setBoot(0);
+  // cut to the hometown: the village road, the arch and the family house
+  cut(2060, 7.5, 6 + Z, 2250, 3.0, -9 + Z);
+  d.hud.set({ title: { main: 'Welcome home', sub: null } });
+  await d.fade(0, 1.0);
+  await shot(2200, 6.0, 5 + Z, 2432, 3.4, -16 + Z, 3.8);
+  d.hud.set({ title: null });
+  await d.fade(1, 0.7);
   cut(2262, 7.5, 14 + Z, 2318, 1.6, -6 + Z);
   await d.fade(0, 1.2);
   audio.startEngine();

@@ -39,6 +39,8 @@ export interface Countryside {
   stops: { a: Stop; b: Stop };
   /** The ground the player's car may use (local coordinates). */
   road(x: number, z: number): boolean;
+  /** The player's car may not drive past this x (the end of the current leg of the drive). */
+  setLimit(x: number): void;
   /** Keeps traffic flowing around the player (local x of the player's car). */
   update(dt: number, t: number, playerX: number): void;
   /** How many vehicles of each kind are on the road (tests / reporting). */
@@ -400,10 +402,12 @@ export function createCountryside(parent: THREE.Object3D, nav: Nav): Countryside
       sign(g, l2, 9, 1.5, -0.3, 3.8, z, -Math.PI / 2, '#0f6b3a', '#ffffff', false, '800 56px system-ui, sans-serif');
     }
   };
-  gantry(60, 'TOLL PLAZA  ▸  4 km', 'HOMETOWN  ▸  38 km');
-  gantry(520, 'TOLL PLAZA  ▸  500 m', 'Keep left · slow down');
-  gantry(1180, 'HOMETOWN  ▸  18 km', 'Scenic view point  ▸  A');
-  gantry(1820, 'HOMETOWN  ▸  4 km', 'Welcome to green country');
+  // The whole trip is 687 km (shown in the journey cinematic, on the board behind the start); the part the player drives is the last 40 km.
+  gantry(-60, 'HOMETOWN  ▸  687 km', 'Keep left · long road ahead');
+  gantry(60, 'TOLL PLAZA  ▸  11 km', 'HOMETOWN  ▸  40 km');
+  gantry(520, 'TOLL PLAZA  ▸  2 km', 'Keep left · slow down');
+  gantry(1180, 'HOMETOWN  ▸  17 km', 'Scenic view point  ▸  A');
+  gantry(1820, 'HOMETOWN  ▸  5 km', 'Welcome to green country');
   // toll plaza canopy, booths, barrier arms
   const arms: Array<{ pivot: THREE.Group; z: number }> = [];
   {
@@ -414,7 +418,8 @@ export function createCountryside(parent: THREE.Object3D, nav: Nav): Countryside
     box(T, -9, 9, 5.2, 5.6, -EDGE - 1, EDGE + 1, M(new THREE.MeshStandardMaterial({ color: 0xd6513a, roughness: 0.6 })), false, false);
     const sg = sign(T, 'TOLL', 5, 1.4, -9.05, 4.4, 0, -Math.PI / 2, '#d6513a', '#ffffff', true, '800 70px system-ui, sans-serif');
     void sg;
-    const islandZ = [-EDGE + 0.4, -7.85, -4.35, 0, 4.35, 7.85, EDGE - 0.4];
+    // our carriageway is left open between its lanes (the player's car is 2.4 m wide): only the kerb-side island and the median booth stand there
+    const islandZ = [-EDGE + 0.4, 0, 4.35, 7.85, EDGE - 0.4];
     const boothM = M(new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.6 }));
     const glassM = M(new THREE.MeshStandardMaterial({ color: 0x4d7d96, roughness: 0.2, metalness: 0.2 }));
     for (const z of islandZ) {
@@ -440,7 +445,7 @@ export function createCountryside(parent: THREE.Object3D, nav: Nav): Countryside
   }
   // island collision zones for the player's car (also used by `road`)
   const tollIslands: Array<[number, number, number, number]> = [];
-  for (const z of [-EDGE + 0.4, -7.85, -4.35]) tollIslands.push([TOLL_X - 8, TOLL_X + 8, z - 0.55, z + 0.55]);
+  for (const z of [-EDGE + 0.4]) tollIslands.push([TOLL_X - 8, TOLL_X + 8, z - 0.55, z + 0.55]);
 
   // ---------- scenic stops ----------
   const makeStop = (x: number, name: string, variant: 'valley' | 'hills'): Stop => {
@@ -677,7 +682,8 @@ export function createCountryside(parent: THREE.Object3D, nav: Nav): Countryside
     for (const a of arms) {
       let up = 0;
       for (const o of vehicles) {
-        if (Math.abs(o.lane - a.z) > 1.6) continue;
+        // the arm spans one lane; it rises for any vehicle whose body is over it (the wide player's car can straddle two)
+        if (o.lane + (o.halfWidth ?? 0.9) < a.z - 1.3 || o.lane - (o.halfWidth ?? 0.9) > a.z + 2.0) continue;
         const dx = TOLL_X - 2.2 - o.pos;
         if (dx > -4 && dx < 22) up = 1;
       }
@@ -690,8 +696,9 @@ export function createCountryside(parent: THREE.Object3D, nav: Nav): Countryside
   void isMover;
 
   // ---------- the player's drivable ground ----------
+  let limitX = Infinity;
   const road = (x: number, z: number): boolean => {
-    if (x < -240 || x > HIGHWAY_END + 40) return false;
+    if (x < -240 || x > HIGHWAY_END + 40 || x > limitX) return false;
     for (const [x0, x1, z0, z1] of tollIslands) if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return false;
     // our carriageway
     if (z >= -EDGE && z <= -MEDIAN - 0.3) return true;
@@ -710,6 +717,9 @@ export function createCountryside(parent: THREE.Object3D, nav: Nav): Countryside
     vehicles,
     stops: { a: stopA, b: stopB },
     road,
+    setLimit(x: number): void {
+      limitX = x;
+    },
     update,
     census(): Record<string, number> {
       const out: Record<string, number> = { car: 0, bus: 0, bike: 0, out: 0, back: 0 };

@@ -235,6 +235,8 @@ export async function playMission2c(h: Harness): Promise<M2cResult> {
       if (into > 0) tz = -6.1 + (target.spot.z + 6.1) * Math.max(0, Math.min(1, into / 22));
       vMax = Math.min(22, Math.max(0, dx * 0.4 - 1));
       if (dx < 25) vMax = Math.min(vMax, Math.max(2.2, dx * 0.32));
+      // keep creeping while the car is still beside the lay-by rather than in it (a queue of traffic may have slowed it down)
+      if (dx >= 0.6 && Math.abs(ph.z - target.spot.z) > 2.2) vMax = Math.max(vMax, 2.2);
       if (dx < 0.6 || ph.x > target.spot.x + 0.4) vMax = 0;
     } else {
       vMax = ph.x > endX - 40 ? 8 : 22;

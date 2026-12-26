@@ -3,7 +3,7 @@ import { BearSpec } from './characters';
 import { houseGeometry, instanced, Item, palmGeometry, rng } from './countryside';
 import { box, glow, mat, sign } from './world';
 
-/** Where things are in the hometown (local coordinates of the countryside group: x along the road, z across it; the village road is at z in -3.4..3.4). */
+/** Where things are in the hometown (local coordinates of the countryside group: x along the road, z across it; the village road is at z in -6.2..6.2). */
 export const HOME = {
   gateX: 2440,
   gateZ: -6.6,
@@ -73,10 +73,10 @@ export function createHometown(parent: THREE.Object3D): Hometown {
     const asphalt = std(0x3a3c41, 0.92);
     const shape = new THREE.Shape();
     shape.moveTo(2040, -11.4);
-    shape.lineTo(2110, -3.4);
-    shape.lineTo(HOME.villageEnd, -3.4);
-    shape.lineTo(HOME.villageEnd, 3.4);
-    shape.lineTo(2110, 3.4);
+    shape.lineTo(2110, -6.2);
+    shape.lineTo(HOME.villageEnd, -6.2);
+    shape.lineTo(HOME.villageEnd, 6.2);
+    shape.lineTo(2110, 6.2);
     shape.lineTo(2040, 11.4);
     shape.closePath();
     const rd = new THREE.Mesh(G(new THREE.ShapeGeometry(shape)), asphalt);
@@ -89,7 +89,7 @@ export function createHometown(parent: THREE.Object3D): Hometown {
     for (let x = 2110; x < HOME.villageEnd; x += 6) items.push({ x, y: 0.02, z: 0 });
     g.add(instanced(dash, M(new THREE.MeshBasicMaterial({ color: 0xf2c230 })), items));
     // earthy verge on both sides
-    for (const s of [-1, 1]) box(g, 2100, HOME.villageEnd, 0, 0.02, s * 3.4, s * 6.2, std(0xb59a6c, 1), false, true);
+    for (const s of [-1, 1]) box(g, 2100, HOME.villageEnd, 0, 0.02, s * 6.2, s * 8.4, std(0xb59a6c, 1), false, true);
   }
   // welcome arch over the village road
   {
@@ -97,12 +97,12 @@ export function createHometown(parent: THREE.Object3D): Hometown {
     arch.position.x = HOME.villageStart;
     g.add(arch);
     const wood = std(0x8a5d34, 0.8);
-    for (const z of [-4.6, 4.6]) box(arch, -0.25, 0.25, 0, 5.2, z - 0.25, z + 0.25, wood, true, false);
-    box(arch, -0.3, 0.3, 4.6, 5.4, -4.9, 4.9, std(0xe8d9b0, 0.8), true, false);
-    sign(arch, 'WELCOME TO OUR VILLAGE', 8.6, 0.8, -0.34, 5.0, 0, -Math.PI / 2, '#5b3b1a', '#ffe9b0', false, '800 56px system-ui, sans-serif');
+    for (const z of [-7.4, 7.4]) box(arch, -0.25, 0.25, 0, 5.6, z - 0.25, z + 0.25, wood, true, false);
+    box(arch, -0.3, 0.3, 5.0, 5.8, -7.7, 7.7, std(0xe8d9b0, 0.8), true, false);
+    sign(arch, 'WELCOME TO OUR VILLAGE', 11.6, 0.8, -0.34, 5.4, 0, -Math.PI / 2, '#5b3b1a', '#ffe9b0', false, '800 56px system-ui, sans-serif');
     const flowers = M(new THREE.MeshStandardMaterial({ color: 0xf5a623, roughness: 0.8 }));
     const fl: Item[] = [];
-    for (let i = 0; i < 30; i++) fl.push({ x: -0.34, y: 5.6 - Math.abs(Math.sin(i * 0.5)) * 0.1, z: -4.5 + i * 0.31, color: i % 3 ? 0xf5a623 : 0xffffff });
+    for (let i = 0; i < 30; i++) fl.push({ x: -0.34, y: 6.0 - Math.abs(Math.sin(i * 0.5)) * 0.1, z: -7.2 + i * 0.5, color: i % 3 ? 0xf5a623 : 0xffffff });
     arch.add(instanced(G(new THREE.SphereGeometry(0.16, 6, 5)), flowers, fl));
   }
 

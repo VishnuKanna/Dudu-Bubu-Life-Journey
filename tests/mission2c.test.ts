@@ -104,6 +104,12 @@ if (d.lanes < 2) fail('only one lane used');
 const tr = d.traffic;
 if (!(tr.car && tr.car > 0) || !(tr.bus && tr.bus > 0) || !(tr.bike && tr.bike > 0)) fail(`traffic mix: ${JSON.stringify(tr)}`);
 harness.step(`toll plaza slowed the car; traffic mix ${JSON.stringify(tr)}`);
+for (const km of ['687 km', '412 km', '168 km', '40 km']) {
+  if (!r.titles.includes(km)) fail(`the long-journey cinematic never showed "${km}" (titles: ${r.titles.join(' | ')})`);
+}
+if (r.titles.indexOf('687 km') > r.titles.indexOf('40 km')) fail('the journey cards are out of order');
+if (!r.titles.includes('Welcome home')) fail('no "Welcome home" cut when nearing the hometown');
+harness.step('687 km journey cinematic, 40 km to drive, then the cut to "Welcome home"');
 for (const st of r.stops) {
   if (st.parkedSpeed > 1.3) fail(`${st.name}: not stopped (${st.parkedSpeed})`);
 }
